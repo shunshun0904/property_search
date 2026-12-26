@@ -6,6 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { AppEvent } from "../shared/types.ts";
 import { Conversation, TurnError } from "./conversation.ts";
 import { geocode } from "./geocode.ts";
+import { Handoff } from "./handoff.ts";
 import { loadTilesets } from "./tilesets.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,6 +21,7 @@ const effort = EFFORTS.find((e) => e === process.env.CLAUDE_EFFORT) ?? "medium";
 const client = new Anthropic();
 const conversations = new Map<string, Conversation>();
 const MAX_CONVERSATIONS = 20;
+const handoff = new Handoff();
 
 function conversationFor(id: string): Conversation {
   const existing = conversations.get(id);
@@ -102,6 +104,20 @@ async function handleTilesets(res: ServerResponse): Promise<void> {
   }
 }
 
+async function handleHandoff(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = (await readJson(req).catch(() => null)) as { text?: unknown } | null;
+  if (typeof body?.text !== "string") {
+    res.writeHead(400).end();
+    return;
+  }
+  handoff.leave(body.text);
+  res.writeHead(204).end();
+}
+
+function sendJson(res: ServerResponse, value: unknown): void {
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(value));
+}
+
 /** APIキーを使うサーバーなので、このPCで開いたページからの要求だけを受ける */
 function isLocal(req: IncomingMessage): boolean {
   const allowed = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -141,6 +157,11 @@ server.on("request", (req: IncomingMessage, res: ServerResponse) => {
   const pathname = (req.url ?? "/").split("?")[0];
   if (pathname === "/api/chat" && req.method === "POST") void handleChat(req, res);
   else if (pathname === "/api/tilesets" && req.method === "GET") void handleTilesets(res);
+  // 以下は scripts/launch.mjs からの起動に使う
+  else if (pathname === "/api/health" && req.method === "GET") {
+    sendJson(res, { app: "property-search", pid: process.pid, launched: process.env.PROPERTY_SEARCH_LAUNCHED === "1" });
+  } else if (pathname === "/api/handoff" && req.method === "POST") void handleHandoff(req, res);
+  else if (pathname === "/api/handoff/take" && req.method === "POST") sendJson(res, { text: handoff.take() });
   else fallback(req, res);
 });
 server.listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT} をChromeで開いてください`));

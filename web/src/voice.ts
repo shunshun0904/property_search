@@ -7,6 +7,7 @@ interface Recognition {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
+  onstart: (() => void) | null;
   onresult: ((e: RecognitionResultEvent) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -23,13 +24,15 @@ const RecognitionImpl = (window as unknown as Record<string, RecognitionClass | 
 export const canListen = RecognitionImpl !== undefined;
 
 const LISTEN_ERRORS: Record<string, string> = {
-  "not-allowed": "マイクが許可されていません。アドレスバーの左のアイコンから、マイクを許可してください。",
+  "not-allowed": "マイクが許可されていません。ブラウザの設定で、このページのマイクを許可してください。",
   "service-not-allowed": "このブラウザでは音声認識が使えません。Chromeで開くか、文字で入力してください。",
   "audio-capture": "マイクが見つかりません。接続を確かめてください。",
   network: "音声認識のサーバーにつながりません。ネットワークを確かめてください。",
 };
 
 export interface ListenHandlers {
+  /** マイクが許可され、聞き取りが始まった */
+  onStart(): void;
   onInterim(text: string): void;
   /** 聞き取りが終わった。何も聞こえなければ空文字 */
   onFinal(text: string): void;
@@ -51,6 +54,7 @@ export class Listener {
     rec.continuous = false;
     let heard = "";
     let failed = false;
+    rec.onstart = () => h.onStart();
     rec.onresult = (e) => {
       heard = Array.from(e.results, (r) => r[0]?.transcript ?? "").join("");
       h.onInterim(heard);
@@ -149,16 +153,23 @@ export class Speaker {
     u.lang = "ja-JP";
     u.rate = 1.1;
     if (this.voice) u.voice = this.voice;
-    u.onstart = () => {
-      if (generation === this.generation) this.onSentence(text);
+    let shown = false;
+    const show = () => {
+      if (generation === this.generation && !shown) this.onSentence(text);
+      shown = true;
     };
+    u.onstart = show;
     const finished = () => {
       if (generation !== this.generation) return;
       this.queued--;
       this.checkIdle();
     };
     u.onend = finished;
-    u.onerror = finished;
+    // 声を出せなかった文も、字幕では伝える
+    u.onerror = () => {
+      show();
+      finished();
+    };
     this.queued++;
     speechSynthesis.speak(u);
   }
