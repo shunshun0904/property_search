@@ -9,10 +9,12 @@ const listener = new Listener();
 const speaker = new Speaker();
 const sessionId = crypto.randomUUID();
 let request: AbortController | undefined;
+let permissionHint: ReturnType<typeof setTimeout> | undefined;
 
 const setPhase = (phase: Phase) => hud.setPhase(phase);
 
 function interrupt(): void {
+  clearTimeout(permissionHint);
   request?.abort();
   request = undefined;
   speaker.stop();
@@ -28,11 +30,18 @@ function listen(): void {
   }
   interrupt();
   hud.startConversation();
-  hud.caption("聞いています", "mine");
+  hud.caption("", "mine");
+  // すぐに始まらないのは、ブラウザがマイクの許可を尋ねているとき
+  permissionHint = setTimeout(() => hud.caption("マイクの許可を求められたら、許可してください", "mine"), 800);
   setPhase("listening");
   listener.start({
+    onStart: () => {
+      clearTimeout(permissionHint);
+      hud.caption("聞いています", "mine");
+    },
     onInterim: (text) => hud.caption(text, "mine"),
     onFinal: (text) => {
+      clearTimeout(permissionHint);
       if (text) void say(text);
       else {
         hud.caption("", "mine");
@@ -40,6 +49,7 @@ function listen(): void {
       }
     },
     onError: (message) => {
+      clearTimeout(permissionHint);
       hud.caption(message, "alarm");
       setPhase("idle");
     },
@@ -157,3 +167,24 @@ void city.start().catch((err: unknown) => {
   console.error(err);
   hud.activity("3Dの建物を読み込めませんでした。物件探しはこのまま使えます。");
 });
+
+/** scripts/launch.mjs から開かれたときは、受け取った一言で探し始める。一言が無ければ聞き取りから始める */
+async function beginFromLaunch(): Promise<void> {
+  const res = await fetch("/api/handoff/take", { method: "POST" });
+  if (!res.ok) return;
+  const { text } = (await res.json()) as { text: string | null };
+  if (text === null) return;
+  windows.postMessage("opened");
+  if (text) await say(text);
+  else listen();
+}
+
+// 前に開いた窓が残っていると両方が同時に聞き取るので、新しく起動した窓だけに会話を任せる
+const windows = new BroadcastChannel("property-search");
+windows.onmessage = () => {
+  interrupt();
+  setPhase("idle");
+  hud.caption("新しい窓で会話を始めました。この窓は閉じてかまいません。", "mine");
+  window.close();
+};
+void beginFromLaunch().catch((err: unknown) => console.error(err));
