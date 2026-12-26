@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>東京住まい探し</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230B1B46'/><rect x='5' y='5' width='6' height='6' fill='%23FFB84D'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="city" aria-label="3Dの東京。候補の物件の位置を示します"></canvas>
+    <svg id="leaders" aria-hidden="true"></svg>
+
+    <main id="hud">
+      <section id="criteria" aria-label="伝えた条件" hidden>
+        <h2>条件</h2>
+        <ul></ul>
+      </section>
+
+      <section id="candidates" aria-label="見つかった候補" hidden>
+        <h2></h2>
+        <ol></ol>
+      </section>
+
+      <section id="identified" aria-live="polite" hidden></section>
+
+      <section id="console">
+        <div id="opening">
+          <h1>どんな家を探していますか</h1>
+          <p>マイクを押して、買いたい家の条件を話してください。</p>
+          <div id="examples"></div>
+        </div>
+        <p id="caption" aria-live="polite"></p>
+        <p id="activity" role="status"></p>
+        <div id="sources"></div>
+        <form id="talk">
+          <button type="button" id="mic" aria-pressed="false"><span class="lamp"></span><span class="label">話す</span></button>
+          <label class="line">
+            <span class="visually-hidden">文字で条件を伝える</span>
+            <input id="text" autocomplete="off" enterkeyhint="send" placeholder="文字でも伝えられます" />
+          </label>
+          <button type="submit" id="send">送る</button>
+        </form>
+        <div id="options">
+          <label><input type="checkbox" id="opt-voice" checked /> 返事を読み上げる</label>
+          <label><input type="checkbox" id="opt-continue" checked /> 返事のあと、続けて聞く</label>
+        </div>
+      </section>
+
+      <footer id="credit">
+        3D都市モデル <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>
+        地図・標高・住所検索 <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

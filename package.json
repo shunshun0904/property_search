@@ -1,0 +1,33 @@
+{
+  "name": "property-search",
+  "private": true,
+  "version": "0.1.0",
+  "description": "声で条件を伝えると、Claudeがその場で実在の売り物件を探し、3Dの東京に示すWebアプリ",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx server/index.ts",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource/shippori-mincho-b1": "^6.0.0",
+    "@fontsource/zen-kaku-gothic-new": "^6.0.0",
+    "3d-tiles-renderer": "^0.5.5",
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
