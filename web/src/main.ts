@@ -9,10 +9,12 @@ const listener = new Listener();
 const speaker = new Speaker();
 const sessionId = crypto.randomUUID();
 let request: AbortController | undefined;
+let permissionHint: ReturnType<typeof setTimeout> | undefined;
 
 const setPhase = (phase: Phase) => hud.setPhase(phase);
 
 function interrupt(): void {
+  clearTimeout(permissionHint);
   request?.abort();
   request = undefined;
   speaker.stop();
@@ -28,12 +30,18 @@ function listen(): void {
   }
   interrupt();
   hud.startConversation();
-  hud.caption("マイクの許可を求められたら、許可してください", "mine");
+  hud.caption("", "mine");
+  // すぐに始まらないのは、ブラウザがマイクの許可を尋ねているとき
+  permissionHint = setTimeout(() => hud.caption("マイクの許可を求められたら、許可してください", "mine"), 800);
   setPhase("listening");
   listener.start({
-    onStart: () => hud.caption("聞いています", "mine"),
+    onStart: () => {
+      clearTimeout(permissionHint);
+      hud.caption("聞いています", "mine");
+    },
     onInterim: (text) => hud.caption(text, "mine"),
     onFinal: (text) => {
+      clearTimeout(permissionHint);
       if (text) void say(text);
       else {
         hud.caption("", "mine");
@@ -41,6 +49,7 @@ function listen(): void {
       }
     },
     onError: (message) => {
+      clearTimeout(permissionHint);
       hud.caption(message, "alarm");
       setPhase("idle");
     },
